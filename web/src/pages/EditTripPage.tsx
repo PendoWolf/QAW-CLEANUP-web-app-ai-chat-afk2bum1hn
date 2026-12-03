@@ -1,7 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { tripsApi, type NewTrip, type Trip } from "../api/trips";
+import { trackEvent } from "../analytics/pendo";
+import { tripLengthDays } from "../analytics/tripMetrics";
 import { TripForm } from "../components/TripForm";
+
+const TRIP_FIELDS = ["destination", "startDate", "endDate", "travelers"] as const;
 
 /** Edits an existing trip's destination, dates and travelers, then goes back to the trip list. */
 export function EditTripPage() {
@@ -21,6 +25,16 @@ export function EditTripPage() {
     try {
       setError(null);
       await tripsApi.update(tripId, changes);
+      // Fires once the changes are saved, with the fields that differ from the loaded trip.
+      const changedFields = TRIP_FIELDS.filter((field) => trip !== null && trip[field] !== changes[field]);
+      trackEvent("trip_updated", {
+        tripId,
+        changedFields,
+        travelers: changes.travelers,
+        tripLengthDays: tripLengthDays(changes),
+        destinationChanged: changedFields.includes("destination"),
+        datesChanged: changedFields.includes("startDate") || changedFields.includes("endDate"),
+      });
       navigate("/trips");
     } catch (e) {
       setError((e as Error).message);

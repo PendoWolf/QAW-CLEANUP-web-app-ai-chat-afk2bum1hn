@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
+import { trackEvent } from "../analytics/pendo";
 import { useAuth } from "../auth/AuthContext";
 
 /** Signs a user in with their email and password against the Tripwise API. */
@@ -22,9 +23,17 @@ export function SignInPage() {
     setSigningIn(true);
     setError(null);
     try {
-      await signIn(email.trim(), password);
+      const session = await signIn(email.trim(), password);
+      // Fires when the sign-in request ends. Never send the email or password.
+      trackEvent("sign_in_completed", {
+        success: true,
+        role: session.user.role,
+        accountPlan: session.account.plan,
+        redirectPath: from,
+      });
       navigate(from, { replace: true });
     } catch {
+      trackEvent("sign_in_completed", { success: false, redirectPath: from });
       setError("That email and password don't match an account.");
     } finally {
       setSigningIn(false);

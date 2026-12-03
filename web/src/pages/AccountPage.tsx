@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { usersApi } from "../api/users";
+import { trackEvent } from "../analytics/pendo";
 import { useAuth } from "../auth/AuthContext";
 
 /** The signed-in user's profile, which they can edit, and the company account they belong to. */
@@ -18,8 +19,17 @@ export function AccountPage() {
     event.preventDefault();
     setSaving(true);
     setMessage(null);
+    const nameChanged = name.trim() !== user.name;
+    const emailChanged = email.trim() !== user.email;
     try {
       updateUser(await usersApi.update(user.id, { name: name.trim(), email: email.trim() }));
+      // Fires once the profile is saved. Sends yes or no flags, never the name or email values.
+      trackEvent("profile_updated", {
+        nameChanged,
+        emailChanged,
+        role: user.role,
+        accountPlan: account.plan,
+      });
       setMessage("Profile saved.");
     } catch (e) {
       setMessage((e as Error).message);
